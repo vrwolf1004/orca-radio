@@ -40,6 +40,7 @@ const nextButton = byId<HTMLButtonElement>('next')
 const volumeInput = byId<HTMLInputElement>('volume')
 const stationName = byId<HTMLElement>('station-name')
 const statusText = byId<HTMLElement>('status')
+const errorMsg = byId<HTMLElement>('error-msg')
 const channelToggle = byId<HTMLButtonElement>('channel-toggle')
 const channelDrawer = byId<HTMLElement>('channel-drawer')
 const channelWindow = byId<HTMLElement>('channel-window')
@@ -102,11 +103,17 @@ function renderStation(): void {
   updateHighlights()
 }
 
-// 상태는 키로 들고 있어서 언어를 바꿔도 다시 그릴 수 있다.
-let statusKey: Key = 'status.idle'
 function setStatus(key: Key): void {
   statusKey = key
   statusText.textContent = t(key)
+  // 상태가 바뀌면 이전 에러 메시지 제거
+  if (key !== 'status.error') {
+    errorMsg.textContent = ''
+  }
+}
+
+function setErrorMessage(message: string): void {
+  errorMsg.textContent = message
 }
 
 function changeLang(): void {
@@ -119,13 +126,15 @@ function setPlayingUi(playing: boolean): void {
   radio.classList.toggle('is-playing', playing)
 }
 
-// 워커 요청. 실패하면 상태를 '오류'로 두고 원인은 console 에만 남긴다.
+// 워커 요청. 실패하면 상태를 '오류'로 두고, 사용자에게 에러 메시지를 표시한다.
 async function call(name: string, input?: unknown): Promise<unknown> {
   try {
     return await orca.plugin.request(name, input)
   } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
     console.error(`radio: ${name} 실패`, error)
     setStatus('status.error')
+    setErrorMessage(message)
     throw error
   }
 }
@@ -198,7 +207,10 @@ async function refreshStatus(): Promise<void> {
   if (Date.now() - playStartedAt > START_GRACE_MS) {
     wantPlaying = false
     setStatus('status.error')
-    console.error('radio: mpv 가 실행되지 않음', status.lastError)
+    if (status.lastError) {
+      setErrorMessage(status.lastError)
+      console.error('radio: mpv 가 실행되지 않음', status.lastError)
+    }
   }
 }
 

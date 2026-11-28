@@ -61,15 +61,21 @@ function killTracked(): Promise<void> {
 }
 
 // mpv IPC 명령 한 번. 응답 한 줄({"error":"success","data":...})을 받는다. 파이프가 없으면 reject.
+// 5초 타임아웃으로 무한 대기 방지.
 function ipc(command: unknown[]): Promise<{ error: string; data?: unknown }> {
   return new Promise((resolve, reject) => {
     const socket = createConnection(PIPE)
     let buffer = ''
+    const timeout = setTimeout(() => {
+      socket.destroy()
+      reject(new Error('ipc timeout (5s)'))
+    }, 5000)
     socket.once('connect', () => socket.write(`${JSON.stringify({ command })}\n`))
     socket.on('data', (chunk) => {
       buffer += chunk.toString()
       const end = buffer.indexOf('\n')
       if (end < 0) return
+      clearTimeout(timeout)
       socket.end()
       try {
         resolve(JSON.parse(buffer.slice(0, end)))
@@ -77,8 +83,14 @@ function ipc(command: unknown[]): Promise<{ error: string; data?: unknown }> {
         reject(error)
       }
     })
-    socket.once('error', reject)
-    socket.once('close', () => reject(new Error('ipc closed before reply')))
+    socket.once('error', (error) => {
+      clearTimeout(timeout)
+      reject(error)
+    })
+    socket.once('close', () => {
+      clearTimeout(timeout)
+      reject(new Error('ipc closed before reply'))
+    })
   })
 }
 
@@ -135,11 +147,23 @@ async function killPlayer(): Promise<void> {
   await killAllOrcaMpv()
 }
 
+// 이 플러그인의 mpv 를 모두 끝낸다 (pid 파일에 의존하지 않는다). 제목 --title=orca-radio 로만 고르므로 herdr-radio 의 mpv 는 건드리지 않는다.
+// 멈출 때는 이 워커가 기억하는 mpv 와, 워커가 바뀌면서 남은 같은 제목의 mpv 를 모두 끝낸다.
+async function killPlayer(): Promise<void> {
+  await killTracked()
+  await killAllOrcaMpv()
+}
+
 function killAllOrcaMpv(): Promise<void> {
-  if (process.platform !== 'win32') return Promise.resolve()
-  const script = `Get-CimInstance Win32_Process -Filter "Name='mpv.exe'" | Where-Object { $_.CommandLine -like '*${TITLE_ARG}*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }`
+  if (process.platform === 'win32') {
+    const script = `Get-CimInstance Win32_Process -Filter "Name='mpv.exe'" | Where-Object { $_.CommandLine -like '*${TITLE_ARG}*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }`
+    return new Promise((resolve) => {
+      execFile('powershell', ['-NoProfile', '-Command', script], { windowsHide: true }, () => resolve())
+    })
+  }
+  // Linux/macOS: pkill로 orca-radio 제목의 mpv 찾기
   return new Promise((resolve) => {
-    execFile('powershell', ['-NoProfile', '-Command', script], { windowsHide: true }, () => resolve())
+    execFile('sh', ['-c', `pgrep -f "${TITLE_ARG}" | xargs -r kill -9 2>/dev/null || true`], {}, () => resolve())
   })
 }
 
