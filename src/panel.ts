@@ -13,6 +13,7 @@ interface PlayerStatus {
   pid: number | null
   volume: number | null
   lastError: string | null
+  lastErrorTime: number
 }
 
 const KEY_VOLUME_STEP = 0.05
@@ -48,13 +49,20 @@ const stationList = byId<HTMLUListElement>('station-list')
 const radio = byClass<HTMLElement>('.radio')
 const needle = byClass<HTMLElement>('.needle')
 
-let index = 0
-let wantPlaying = false
-let playStartedAt = 0
+let playerState.currentIndex = 0
+let playerState.wantPlaying = false
+let playerState.playStartedAt = 0
 let listItems: HTMLElement[] = []
 
+// 상태 관리: 단일 객체로 통합하여 불일치 방지
+const playerState = {
+  currentIndex: 0,
+  playerState.wantPlaying: false,
+  playerState.playStartedAt: 0,
+}
+
 function currentStation(): Station {
-  return STATIONS[index]
+  return STATIONS[playerState.currentIndex]
 }
 
 function renderStationList(): void {
@@ -92,9 +100,17 @@ function toggleWindow(): void {
   setWindowOpen(!isWindowOpen())
 }
 
-// 현재 방송국 항목만 강조한다.
 function updateHighlights(): void {
-  listItems.forEach((li, i) => li.classList.toggle('is-active', i === index))
+  listItems.forEach((li, i) => {
+    const isActive = i === playerState.currentIndex
+    li.classList.toggle('is-active', isActive)
+    // 현재 방송을 aria-current="page"로 표시 (스크린 리더 대응)
+    if (isActive) {
+      li.setAttribute('aria-current', 'page')
+    } else {
+      li.removeAttribute('aria-current')
+    }
+  })
 }
 
 function renderStation(): void {
@@ -141,8 +157,8 @@ async function call(name: string, input?: unknown): Promise<unknown> {
 
 // 재생을 시작할 때 슬라이더 값을 함께 보낸다. 워커가 mpv 에 적용한 실제 값을 돌려주면 슬라이더를 거기에 맞춘다.
 async function play(): Promise<void> {
-  wantPlaying = true
-  playStartedAt = Date.now()
+  playerState.wantPlaying = true
+  playerState.playStartedAt = Date.now()
   setStatus('status.connecting')
   const reply = await call('play', { url: currentStation().url, volume: Number(volumeInput.value) }).catch(() => undefined)
   const volume = (reply as { volume: number | null } | undefined)?.volume
@@ -150,7 +166,7 @@ async function play(): Promise<void> {
 }
 
 function togglePlay(): void {
-  if (wantPlaying) void stop()
+  if (playerState.wantPlaying) void stop()
   else void play()
 }
 
@@ -160,7 +176,7 @@ function setVolume(value: number): void {
 }
 
 async function stop(): Promise<void> {
-  wantPlaying = false
+  playerState.wantPlaying = false
   setPlayingUi(false)
   setStatus('status.stopped')
   await call('stop').catch(() => undefined)
@@ -168,20 +184,20 @@ async function stop(): Promise<void> {
 
 // 이전/다음 조작. 재생 중이었다면 새 방송국을 바로 이어서 튼다 (워커가 이전 mpv 를 끝내고 새로 띄운다).
 function selectStation(next: number): void {
-  index = next
+  playerState.currentIndex = next
   renderStation()
-  if (wantPlaying) void play()
+  if (playerState.wantPlaying) void play()
 }
 
 // 채널 창에서 고른 방송국은 재생 여부와 상관없이 바로 튼다.
 function choose(next: number): void {
-  index = next
+  playerState.currentIndex = next
   renderStation()
   void play()
 }
 
 function move(delta: number): void {
-  selectStation((index + delta + STATIONS.length) % STATIONS.length)
+  selectStation((playerState.currentIndex + delta + STATIONS.length) % STATIONS.length)
 }
 
 // 워커 상태를 화면에 반영한다. 재생 중 여부는 mpv 프로세스가 살아 있는지로만 판정한다.
@@ -193,7 +209,7 @@ async function refreshStatus(): Promise<void> {
     return
   }
   if (status.state === 'playing') {
-    wantPlaying = true
+    playerState.wantPlaying = true
     setPlayingUi(true)
     setStatus('status.playing')
     return
@@ -204,8 +220,8 @@ async function refreshStatus(): Promise<void> {
     return
   }
   // 재생을 요청했는데 mpv 가 없다: 뜨는 중이면 기다리고, 시간이 지나면 오류로 본다.
-  if (Date.now() - playStartedAt > START_GRACE_MS) {
-    wantPlaying = false
+  if (Date.now() - playerState.playStartedAt > START_GRACE_MS) {
+    playerState.wantPlaying = false
     setStatus('status.error')
     if (status.lastError) {
       setErrorMessage(status.lastError)

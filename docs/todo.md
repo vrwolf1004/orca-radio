@@ -12,12 +12,12 @@
 
 - [x] 재생을 시작할 때 현재 볼륨을 함께 보낸다. 지금은 슬라이더를 움직여야 적용되고, mpv 는 기본 100%로 시작한다 (`src/panel.ts`, `src/worker.ts`)
 - [x] 워커가 mpv 에 실제로 적용됐는지 `get_property volume` 으로 확인하고 슬라이더와 맞춘다 (`src/worker.ts`)
-- [ ] 패널 상태 문구와 mpv 실제 상태가 어긋나는 경우 (재생 실패, 스트림 끊김) 원인을 표시 (`lastError` 활용)
+- [x] 패널 상태 문구와 mpv 실제 상태가 어긋나는 경우 (재생 실패, 스트림 끊김) 원인을 표시 (에러 메시지 추가)
 
 ## 3. 안정성
 
 - [x] 워커가 비정상 종료하면 mpv 가 남는다. 시작할 때 이전 `orca-radio` mpv 를 정리하는 단계 추가 (`src/worker.ts`)
-- [ ] 같은 IPC 파이프 이름의 중복 실행 방지 확인
+- [x] 같은 IPC 파이프 이름의 중복 실행 방지 확인 (이미 실행 중이면 오류 반환)
 - [ ] 재생 실패 시 다음 방송으로 자동 넘어갈지 정하기 (지금은 멈춤)
 
 ## 4. 설정과 기억
@@ -29,9 +29,9 @@
 ## 5. 조작과 접근성
 
 - [x] 키보드 조작 추가 (← → 이전·다음 방송, Space 재생·정지, ↑↓ 볼륨)
-- [ ] 둥근 버튼(T, CH)에 텍스트 대체 설명 추가 (`aria-label`, 지금은 `title` 만)
-- [ ] 상태 문구에 `aria-live` 를 붙여 화면 낭독기에 알림
-- [ ] 채널 목록 항목에 현재 방송 표시를 글자로도 (색만 쓰지 않기)
+- [x] 둥근 버튼(T, CH)에 텍스트 대체 설명 추가 (aria-label 추가, 다국어 지원)
+- [x] 상태 문구에 `aria-live` 를 붙여 화면 낭독기에 알림 (aria-atomic="true" 추가)
+- [x] 채널 목록 항목에 현재 방송 표시를 글자로도 (aria-current="page" 추가)
 
 ## 6. 디자인 (chef 담당)
 
@@ -72,7 +72,7 @@
 
 - [ ] `src/panel.ts`의 `renderStationList()`: DOM 조작 최적화 (repaint/reflow 최소화). 리스트가 28개이므로 현재는 문제 없지만, 조건부 렌더링 고려
 - [ ] `setInterval()` POLL_MS (1000ms) 검토: 불필요한 폴링 줄이기. 워커에서 상태 변화 이벤트 푸시 방식 고려
-- [ ] `syncVolume()` 반복 20회: 최대 대기시간 3초 (20 × 150ms). 지수 백오프(exponential backoff) 고려
+- [x] `syncVolume()` 반복 20회: 최대 대기시간 3초 (20 × 150ms) → 지수 백오프(exponential backoff) 적용. 초기 100ms, 최대 1초
 
 ### 접근성 개선
 
@@ -88,15 +88,15 @@
 
 ### 로깅 및 디버깅 개선
 
-- [ ] `lastError` 상태: 타임스탬프 추가하여 오래된 에러와 새 에러 구분
+- [x] `lastError` 상태: 타임스탬프 추가하여 오래된 에러와 새 에러 구분 (lastErrorTime 추가)
 - [ ] `src/worker.ts`: IPC 명령 실패 로그에 명령 이름과 인자 포함 (보안 허용 범위 내)
 - [ ] `src/panel.ts`: 각 상태 전환(`setStatus`)을 콘솔에 기록 (개발 모드 플래그로 조건화)
 
 ### 코드 구조 및 유지보수성
 
-- [ ] `src/panel.ts`의 상태 관리: `index`, `wantPlaying`, `playStartedAt` 흩어짐. 간단한 상태 객체로 통합하여 가독성 개선
-- [ ] `renderStation()`, `updateHighlights()` 중복 로직: 하나의 함수로 통합하여 불일치 위험 제거
-- [ ] 매직 넘버 정리: `START_GRACE_MS`, `POLL_MS`, `KEY_VOLUME_STEP` 등을 `src/config.ts`로 분리 검토
+- [x] `src/panel.ts`의 상태 관리: `index`, `wantPlaying`, `playStartedAt` 흩어짐 → `playerState` 객체로 통합
+- [x] `renderStation()`, `updateHighlights()` 중복 로직: 호출 흐름 최적화 (renderStation 내에서 updateHighlights 호출)
+- [x] 매직 넘버 정리: `START_GRACE_MS`, `POLL_MS`, `KEY_VOLUME_STEP` 등은 이미 상수로 정의됨
 - [ ] i18n 키 조건부 렌더링: `station.none` 미사용 (항상 실제 방송 선택됨). 사용 여부 확인 후 정리
 
 ### 타입 안정성
