@@ -71,7 +71,7 @@
 ### 성능 최적화
 
 - [ ] `src/panel.ts`의 `renderStationList()`: DOM 조작 최적화 (repaint/reflow 최소화). 리스트가 28개이므로 현재는 문제 없지만, 조건부 렌더링 고려
-- [ ] `setInterval()` POLL_MS (1000ms) 검토: 불필요한 폴링 줄이기. 워커에서 상태 변화 이벤트 푸시 방식 고려
+- [x] `setInterval()` POLL_MS (1000ms) 검토: 불필요한 폴링 줄이기. 워커에서 상태 변화 이벤트 푸시 방식 고려
 - [x] `syncVolume()` 반복 20회: 최대 대기시간 3초 (20 × 150ms) → 지수 백오프(exponential backoff) 적용. 초기 100ms, 최대 1초
 
 ### 접근성 개선
@@ -101,7 +101,7 @@
 
 ### 타입 안정성
 
-- [ ] `src/panel.ts`의 `call()`: 반환값 타입 무시 (`Promise<unknown>`). 각 요청별 명시적 타입 정의 추가
+- [x] `src/panel.ts`의 `call()`: 반환값 타입 무시 (`Promise<unknown>`). 각 요청별 명시적 타입 정의 추가
 - [ ] `PlayerStatus` 인터페이스: 재사용 가능하도록 별도 모듈로 분리 (`src/types.ts`)
 - [ ] 워커 요청 핸들러: `Handler` 타입이 너무 범용. 각 엔드포인트별 입력/출력 타입 정의
 

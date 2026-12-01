@@ -4,12 +4,12 @@ import { execFile, spawn, type ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { createConnection } from 'node:net'
 import { validUrl, validVolume } from './logic'
+import type { RequestHandler, PlayRequest, PlayResponse, VolumeRequest, StatusResponse } from './types'
 
 // 패널이 보내는 요청 이름 (src/panel.ts 의 orca.plugin.request 와 맞춘다).
-type Handler = (input: any) => unknown
 type Orca = {
   log(message: string): void
-  panels: { handle(name: string, handler: Handler): { dispose(): void } }
+  panels: { handle<T = unknown, R = unknown>(name: string, handler: RequestHandler<T, R>): { dispose(): void } }
 }
 
 const MPV_CANDIDATES = ['C:\\Program Files\\MPV Player\\mpv.exe', 'C:\\Program Files\\mpv\\mpv.exe']
@@ -134,7 +134,7 @@ async function syncVolume(value: number): Promise<void> {
   if (running()) setError('mpv IPC 연결 실패 (볼륨을 맞추지 못함)')
 }
 
-async function play(url: string, volume: number): Promise<{ volume: number | null }> {
+async function play(url: string, volume: number): Promise<PlayResponse> {
   // 중복 실행 방지: 이미 재생 중이면 오류로 반환
   if (running()) {
     setError('이미 재생 중입니다. 먼저 정지하세요.')
@@ -155,14 +155,17 @@ async function play(url: string, volume: number): Promise<{ volume: number | nul
     { detached: true, stdio: 'ignore', windowsHide: true }
   )
   player = child
-  child.on('error', (error) => {
+  const handleError = (error: Error) => {
     setError(String(error))
     if (player === child) player = null
-  })
-  child.once('exit', () => {
+  }
+  const handleExit = () => {
     if (player !== child) return
     player = null
-  })
+    child.removeAllListeners()
+  }
+  child.on('error', handleError)
+  child.once('exit', handleExit)
   child.unref()
   await syncVolume(volume)
   return { volume: mpvVolume }
@@ -192,15 +195,15 @@ async function killPlayer(): Promise<void> {
 export default function activate(orca: Orca): void {
   log = orca.log  // Orca 로그 함수 연결
   serial(killAllOrcaMpv).catch(() => undefined)
-  orca.panels.handle('play', (input) => {
+  orca.panels.handle<PlayRequest, PlayResponse>('play', (input) => {
     const url = validUrl(input?.url)
     const volume = validVolume(input?.volume)
     if (url === null) throw invalid('url must be an http or https address')
     if (volume === null) throw invalid('volume must be a number between 0 and 1')
     return serial(() => play(url, volume))
   })
-  orca.panels.handle('stop', () => serial(killPlayer))
-  orca.panels.handle('volume', (input) => {
+  orca.panels.handle<unknown, void>('stop', () => serial(killPlayer))
+  orca.panels.handle<VolumeRequest, boolean>('volume', (input) => {
     const value = validVolume(input?.value)
     if (value === null) throw invalid('volume must be a number between 0 and 1')
     return serial(async () => {
@@ -209,7 +212,7 @@ export default function activate(orca: Orca): void {
       return mpvVolume !== null
     })
   })
-  orca.panels.handle('status', () => ({
+  orca.panels.handle<unknown, StatusResponse>('status', () => ({
     state: running() ? 'playing' : 'stopped',
     pid: running() ? (player?.pid ?? null) : null,
     volume: mpvVolume,
