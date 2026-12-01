@@ -227,6 +227,12 @@ async function refreshStatus(): Promise<void> {
       setErrorMessage(status.lastError)
       console.error('radio: mpv 가 실행되지 않음', status.lastError)
     }
+    // 재생 실패 시 다음 방송으로 자동 넘어가기
+    setTimeout(() => {
+      if (!playerState.wantPlaying && playerState.currentIndex < STATIONS.length) {
+        move(1)
+      }
+    }, 2000)
   }
 }
 

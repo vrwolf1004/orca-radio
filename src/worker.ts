@@ -22,6 +22,7 @@ let lastErrorTime: number = 0
 let mpvVolume: number | null = null
 // 요청을 한 번에 하나씩 처리한다 (play 와 stop 이 겹쳐 mpv 가 둘 뜨지 않게).
 let queue: Promise<unknown> = Promise.resolve()
+let log: (msg: string) => void = console.log
 
 function serial<T>(task: () => Promise<T>): Promise<T> {
   const run = queue.then(task, task)
@@ -72,11 +73,15 @@ function ipc(command: unknown[]): Promise<{ error: string; data?: unknown }> {
   return new Promise((resolve, reject) => {
     const socket = createConnection(PIPE)
     let buffer = ''
+    const commandStr = Array.isArray(command) ? (command[0] as string) : 'unknown'
     const timeout = setTimeout(() => {
       socket.destroy()
+      log(`[IPC] timeout: ${commandStr}`)
       reject(new Error('ipc timeout (5s)'))
     }, 5000)
-    socket.once('connect', () => socket.write(`${JSON.stringify({ command })}\n`))
+    socket.once('connect', () => {
+      socket.write(`${JSON.stringify({ command })}\n`)
+    })
     socket.on('data', (chunk) => {
       buffer += chunk.toString()
       const end = buffer.indexOf('\n')
@@ -84,17 +89,24 @@ function ipc(command: unknown[]): Promise<{ error: string; data?: unknown }> {
       clearTimeout(timeout)
       socket.end()
       try {
-        resolve(JSON.parse(buffer.slice(0, end)))
+        const reply = JSON.parse(buffer.slice(0, end))
+        if (reply.error !== 'success') {
+          log(`[IPC] error: ${commandStr} - ${reply.error}`)
+        }
+        resolve(reply)
       } catch (error) {
+        log(`[IPC] parse error: ${commandStr} - ${error}`)
         reject(error)
       }
     })
     socket.once('error', (error) => {
       clearTimeout(timeout)
+      log(`[IPC] socket error: ${commandStr} - ${error}`)
       reject(error)
     })
     socket.once('close', () => {
       clearTimeout(timeout)
+      log(`[IPC] closed: ${commandStr}`)
       reject(new Error('ipc closed before reply'))
     })
   })
@@ -178,6 +190,7 @@ async function killPlayer(): Promise<void> {
 }
 
 export default function activate(orca: Orca): void {
+  log = orca.log  // Orca 로그 함수 연결
   serial(killAllOrcaMpv).catch(() => undefined)
   orca.panels.handle('play', (input) => {
     const url = validUrl(input?.url)
