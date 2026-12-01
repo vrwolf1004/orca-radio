@@ -9,8 +9,20 @@ export function needleLeftPercent(freq: number): number {
 }
 
 // 신뢰 경계: 패널에서 온 값은 http(s) 주소만 통과시킨다. 아니면 null.
+// 로컬호스트, file:// 등 위험한 주소는 필터링한다.
 export function validUrl(value: unknown): string | null {
-  return typeof value === 'string' && /^https?:\/\//.test(value) ? value : null
+  if (typeof value !== 'string') return null
+  if (!/^https?:\/\//.test(value)) return null
+  
+  // 로컬호스트 차단
+  if (/^https?:\/\/(localhost|127\.|192\.168\.|10\.|172\.(1[6-9]|2[0-9]|3[01])\.)/i.test(value)) {
+    return null
+  }
+  
+  // URL 길이 제한 (버퍼 오버플로우 방지, 일반적으로 2048 이상은 비정상)
+  if (value.length > 2048) return null
+  
+  return value
 }
 
 // 0~1 사이 숫자만 통과. 문자열이나 범위 밖은 null.

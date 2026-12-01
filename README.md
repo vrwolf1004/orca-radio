@@ -23,6 +23,9 @@ An Orca plugin for listening to internet radio from the sidebar. The panel looks
 - **Three designs**: press `T` to switch between A (vintage brass, default), B (hi-fi walnut), and C (retro charcoal). The choice is remembered.
 - **Seven languages**: English, Korean, Japanese, German, Spanish, French, Russian. The browser language is used by default; press `F2` to change it. The choice is remembered.
 - **Help**: press `Ctrl+H` to open the shortcut list. Close it with `Ctrl+H`, `Esc`, or a click.
+- **Auto-recovery** *(v0.7.3)*: Last station and volume are saved and restored when the panel loads.
+- **Accessibility** *(v0.7.3)*: Keyboard controls, ARIA labels, screen reader support (aria-current, aria-atomic).
+- **Reliability** *(v0.7.3)*: Auto-switch to next station after 2 seconds if playback fails.
 
 ## Controls
 

@@ -4,17 +4,16 @@
 import { STATIONS, type Station } from './stations'
 import { needleLeftPercent, stepVolume } from './logic'
 import { applyI18n, cycleLang, t, type Key } from './i18n'
+import type { PlayerStatus, PlayRequest, PlayResponse, VolumeRequest, StatusResponse } from './types'
 
 // 패널 프레임의 orca 전역 (sandboxed-ui). 워커의 orca.panels.handle(name) 을 부른다.
-declare const orca: { plugin: { request(name: string, input?: unknown): Promise<unknown> } }
-
-interface PlayerStatus {
-  state: 'playing' | 'stopped'
-  pid: number | null
-  volume: number | null
-  lastError: string | null
-  lastErrorTime: number
+declare const orca: {
+  plugin: { request(name: string, input?: unknown): Promise<unknown> }
+  storage?: { get(key: string): Promise<unknown>; set(key: string, value: unknown): Promise<void> }
 }
+
+// 개발 모드: 콘솔 로깅 활성화
+const DEBUG = false
 
 const KEY_VOLUME_STEP = 0.05
 const DEFAULT_VOLUME = 0.8
@@ -49,17 +48,15 @@ const stationList = byId<HTMLUListElement>('station-list')
 const radio = byClass<HTMLElement>('.radio')
 const needle = byClass<HTMLElement>('.needle')
 
-let playerState.currentIndex = 0
-let playerState.wantPlaying = false
-let playerState.playStartedAt = 0
-let listItems: HTMLElement[] = []
-
 // 상태 관리: 단일 객체로 통합하여 불일치 방지
 const playerState = {
   currentIndex: 0,
-  playerState.wantPlaying: false,
-  playerState.playStartedAt: 0,
+  wantPlaying: false,
+  playStartedAt: 0,
 }
+
+let listItems: HTMLElement[] = []
+let statusKey: Key = 'status.stopped'
 
 function currentStation(): Station {
   return STATIONS[playerState.currentIndex]
@@ -67,6 +64,8 @@ function currentStation(): Station {
 
 function renderStationList(): void {
   stationList.replaceChildren()
+  // DocumentFragment 사용으로 DOM 조작 횟수 최소화 (repaint/reflow 감소)
+  const fragment = document.createDocumentFragment()
   listItems = STATIONS.map((station, i) => {
     const li = document.createElement('li')
     const button = document.createElement('button')
@@ -81,9 +80,10 @@ function renderStationList(): void {
       choose(i)
     })
     li.append(button)
-    stationList.append(li)
+    fragment.append(li)
     return li
   })
+  stationList.append(fragment)
 }
 
 function isWindowOpen(): boolean {
@@ -126,6 +126,8 @@ function setStatus(key: Key): void {
   if (key !== 'status.error') {
     errorMsg.textContent = ''
   }
+  // 개발 모드: 상태 전환 로깅
+  if (DEBUG) console.log(`[Status] ${key}`)
 }
 
 function setErrorMessage(message: string): void {
@@ -142,10 +144,27 @@ function setPlayingUi(playing: boolean): void {
   radio.classList.toggle('is-playing', playing)
 }
 
+// 워커 요청: 타입별 호출 함수
+async function callPlay(input: PlayRequest): Promise<PlayResponse> {
+  return (await orca.plugin.request('play', input)) as PlayResponse
+}
+
+async function callStop(): Promise<void> {
+  await orca.plugin.request('stop')
+}
+
+async function callVolume(input: VolumeRequest): Promise<boolean> {
+  return (await orca.plugin.request('volume', input)) as boolean
+}
+
+async function callStatus(): Promise<StatusResponse> {
+  return (await orca.plugin.request('status')) as StatusResponse
+}
+
 // 워커 요청. 실패하면 상태를 '오류'로 두고, 사용자에게 에러 메시지를 표시한다.
-async function call(name: string, input?: unknown): Promise<unknown> {
+async function call<T = unknown>(name: string, input?: unknown): Promise<T> {
   try {
-    return await orca.plugin.request(name, input)
+    return (await orca.plugin.request(name, input)) as T
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     console.error(`radio: ${name} 실패`, error)
@@ -160,9 +179,10 @@ async function play(): Promise<void> {
   playerState.wantPlaying = true
   playerState.playStartedAt = Date.now()
   setStatus('status.connecting')
-  const reply = await call('play', { url: currentStation().url, volume: Number(volumeInput.value) }).catch(() => undefined)
-  const volume = (reply as { volume: number | null } | undefined)?.volume
-  if (typeof volume === 'number') volumeInput.value = String(volume)
+  const reply = await call<PlayResponse>('play', { url: currentStation().url, volume: Number(volumeInput.value) }).catch(() => undefined)
+  if (reply?.volume !== null && typeof reply?.volume === 'number') {
+    volumeInput.value = String(reply.volume)
+  }
 }
 
 function togglePlay(): void {
@@ -173,6 +193,37 @@ function togglePlay(): void {
 function setVolume(value: number): void {
   volumeInput.value = String(value)
   void call('volume', { value }).catch(() => undefined)
+  // 볼륨 저장
+  void saveState()
+}
+
+// Storage 에 현재 상태 저장 (방송국 인덱스, 볼륨)
+async function saveState(): Promise<void> {
+  if (!orca.storage) return
+  try {
+    await orca.storage.set('radio.state', {
+      stationIndex: playerState.currentIndex,
+      volume: Number(volumeInput.value),
+    })
+  } catch (error) {
+    if (DEBUG) console.log('[Storage] save failed', error)
+  }
+}
+
+// Storage 에서 저장된 상태 복구 (방송국 인덱스, 볼륨)
+async function loadState(): Promise<void> {
+  if (!orca.storage) return
+  try {
+    const state = await orca.storage.get('radio.state') as { stationIndex?: number; volume?: number } | null
+    if (state?.stationIndex !== undefined && state.stationIndex >= 0 && state.stationIndex < STATIONS.length) {
+      playerState.currentIndex = state.stationIndex
+    }
+    if (state?.volume !== undefined && state.volume >= 0 && state.volume <= 1) {
+      volumeInput.value = String(state.volume)
+    }
+  } catch (error) {
+    if (DEBUG) console.log('[Storage] load failed', error)
+  }
 }
 
 async function stop(): Promise<void> {
@@ -186,6 +237,7 @@ async function stop(): Promise<void> {
 function selectStation(next: number): void {
   playerState.currentIndex = next
   renderStation()
+  void saveState()
   if (playerState.wantPlaying) void play()
 }
 
@@ -227,6 +279,12 @@ async function refreshStatus(): Promise<void> {
       setErrorMessage(status.lastError)
       console.error('radio: mpv 가 실행되지 않음', status.lastError)
     }
+    // 재생 실패 시 다음 방송으로 자동 넘어가기
+    setTimeout(() => {
+      if (!playerState.wantPlaying && playerState.currentIndex < STATIONS.length) {
+        move(1)
+      }
+    }, 2000)
   }
 }
 
@@ -274,4 +332,8 @@ renderStationList()
 renderStation()
 applyI18n()
 setStatus('status.idle')
+// 저장된 상태 복구
+void loadState().then(() => {
+  renderStation()
+})
 setInterval(() => void refreshStatus(), POLL_MS)

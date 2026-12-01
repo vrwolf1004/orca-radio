@@ -23,11 +23,13 @@
   background: linear-gradient(180deg, #3b3b40, #222226);
   color: #ffb24a;
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 2px 0 #000;
+  text-shadow: 0 1px 0 rgba(0,0,0,0.5);
+  font-weight: 600;
 }
-.btn-primary { background: linear-gradient(180deg, #ff9a2e, #b5530f); color: #180a00; }
+.btn-primary { background: linear-gradient(180deg, #ff9a2e, #b5530f); color: #180a00; text-shadow: 0 1px 0 rgba(255,255,255,0.2); }
 
 /* CHANNEL: 튜닝 셀렉터 (둥근 노브 느낌) */
-.ch-btn { border-radius: 999px; min-width: 120px; letter-spacing: 2px; }
+.ch-btn { border-radius: 999px; min-width: 120px; letter-spacing: 2px; font-weight: 500; }
 
 /* 스피커: 기계적인 세로 슬릿 */
 .grille {
