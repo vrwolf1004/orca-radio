@@ -617,3 +617,16 @@ html, body {
 .radio.is-playing .btn.ctl-btn.btn-primary {
   box-shadow: 0 0 0 2px #2a1a0c, 0 0 0 3px #e0a84a, 0 4px 0 #2a1a0c, 0 0 10px rgba(255,178,74,0.5);
 }
+
+/* 에러 메시지: 패널 하단에 작은 텍스트로 표시 */
+.error-msg {
+  margin-top: 8px;
+  padding: 6px 8px;
+  font-size: 11px;
+  color: #ff9999;
+  background: rgba(139, 69, 69, 0.3);
+  border-radius: 4px;
+  border-left: 2px solid #cc6666;
+  min-height: 1em;
+  word-break: break-word;
+}

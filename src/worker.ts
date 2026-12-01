@@ -18,6 +18,7 @@ const TITLE_ARG = '--title=orca-radio'
 
 let player: ChildProcess | null = null
 let lastError: string | null = null
+let lastErrorTime: number = 0
 let mpvVolume: number | null = null
 // 요청을 한 번에 하나씩 처리한다 (play 와 stop 이 겹쳐 mpv 가 둘 뜨지 않게).
 let queue: Promise<unknown> = Promise.resolve()
@@ -30,6 +31,11 @@ function serial<T>(task: () => Promise<T>): Promise<T> {
 
 function invalid(message: string): Error {
   return Object.assign(new Error(message), { code: 'invalid_params' })
+}
+
+function setError(message: string): void {
+  lastError = message
+  lastErrorTime = Date.now()
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -61,15 +67,21 @@ function killTracked(): Promise<void> {
 }
 
 // mpv IPC 명령 한 번. 응답 한 줄({"error":"success","data":...})을 받는다. 파이프가 없으면 reject.
+// 5초 타임아웃으로 무한 대기 방지.
 function ipc(command: unknown[]): Promise<{ error: string; data?: unknown }> {
   return new Promise((resolve, reject) => {
     const socket = createConnection(PIPE)
     let buffer = ''
+    const timeout = setTimeout(() => {
+      socket.destroy()
+      reject(new Error('ipc timeout (5s)'))
+    }, 5000)
     socket.once('connect', () => socket.write(`${JSON.stringify({ command })}\n`))
     socket.on('data', (chunk) => {
       buffer += chunk.toString()
       const end = buffer.indexOf('\n')
       if (end < 0) return
+      clearTimeout(timeout)
       socket.end()
       try {
         resolve(JSON.parse(buffer.slice(0, end)))
@@ -77,13 +89,20 @@ function ipc(command: unknown[]): Promise<{ error: string; data?: unknown }> {
         reject(error)
       }
     })
-    socket.once('error', reject)
-    socket.once('close', () => reject(new Error('ipc closed before reply')))
+    socket.once('error', (error) => {
+      clearTimeout(timeout)
+      reject(error)
+    })
+    socket.once('close', () => {
+      clearTimeout(timeout)
+      reject(new Error('ipc closed before reply'))
+    })
   })
 }
 
 // mpv 가 파이프를 여는 데 시간이 걸리므로 몇 번 다시 시도한다. 플레이어가 죽으면 그만둔다.
 async function syncVolume(value: number): Promise<void> {
+  let delay = 100  // 초기 대기시간 100ms
   for (let attempt = 0; attempt < 20 && running(); attempt++) {
     try {
       await ipc(['set_property', 'volume', Math.round(value * 100)])
@@ -92,21 +111,30 @@ async function syncVolume(value: number): Promise<void> {
         mpvVolume = reply.data / 100
         return
       }
-      lastError = `mpv 볼륨 확인 실패: ${reply.error}`
+      setError(`mpv 볼륨 확인 실패: ${reply.error}`)
       return
     } catch {
-      await sleep(150)
+      await sleep(delay)
+      // 지수 백오프: 최대 1초로 제한
+      delay = Math.min(1000, delay * 1.5)
     }
   }
-  if (running()) lastError = 'mpv IPC 연결 실패 (볼륨을 맞추지 못함)'
+  if (running()) setError('mpv IPC 연결 실패 (볼륨을 맞추지 못함)')
 }
 
 async function play(url: string, volume: number): Promise<{ volume: number | null }> {
+  // 중복 실행 방지: 이미 재생 중이면 오류로 반환
+  if (running()) {
+    setError('이미 재생 중입니다. 먼저 정지하세요.')
+    throw Object.assign(new Error(lastError), { code: 'already_playing' })
+  }
+  
   await killPlayer()
   lastError = null
+  lastErrorTime = 0
   const exe = mpvPath()
   if (!exe) {
-    lastError = 'mpv 를 찾지 못했습니다. ' + MPV_CANDIDATES[0] + ' 에 설치하세요.'
+    setError('mpv 를 찾지 못했습니다. ' + MPV_CANDIDATES[0] + ' 에 설치하세요.')
     throw Object.assign(new Error(lastError), { code: 'mpv_not_found' })
   }
   const child = spawn(
@@ -116,13 +144,13 @@ async function play(url: string, volume: number): Promise<{ volume: number | nul
   )
   player = child
   child.on('error', (error) => {
-    lastError = String(error)
+    setError(String(error))
     if (player === child) player = null
   })
   child.once('exit', () => {
     if (player !== child) return
     player = null
-      })
+  })
   child.unref()
   await syncVolume(volume)
   return { volume: mpvVolume }
@@ -135,11 +163,17 @@ async function killPlayer(): Promise<void> {
   await killAllOrcaMpv()
 }
 
-function killAllOrcaMpv(): Promise<void> {
-  if (process.platform !== 'win32') return Promise.resolve()
-  const script = `Get-CimInstance Win32_Process -Filter "Name='mpv.exe'" | Where-Object { $_.CommandLine -like '*${TITLE_ARG}*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }`
+// 이 플러그인의 mpv 를 모두 끝낸다 (pid 파일에 의존하지 않는다). 제목 --title=orca-radio 로만 고르므로 herdr-radio 의 mpv 는 건드리지 않는다.
+// 멈출 때는 이 워커가 기억하는 mpv 와, 워커가 바뀌면서 남은 같은 제목의 mpv 를 모두 끝낸다.
+  if (process.platform === 'win32') {
+    const script = `Get-CimInstance Win32_Process -Filter "Name='mpv.exe'" | Where-Object { $_.CommandLine -like '*${TITLE_ARG}*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }`
+    return new Promise((resolve) => {
+      execFile('powershell', ['-NoProfile', '-Command', script], { windowsHide: true }, () => resolve())
+    })
+  }
+  // Linux/macOS: pkill로 orca-radio 제목의 mpv 찾기
   return new Promise((resolve) => {
-    execFile('powershell', ['-NoProfile', '-Command', script], { windowsHide: true }, () => resolve())
+    execFile('sh', ['-c', `pgrep -f "${TITLE_ARG}" | xargs -r kill -9 2>/dev/null || true`], {}, () => resolve())
   })
 }
 
@@ -166,7 +200,8 @@ export default function activate(orca: Orca): void {
     state: running() ? 'playing' : 'stopped',
     pid: running() ? (player?.pid ?? null) : null,
     volume: mpvVolume,
-    lastError
+    lastError,
+    lastErrorTime
   }))
   orca.log('radio worker ready')
 }
