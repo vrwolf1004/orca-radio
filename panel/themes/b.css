@@ -19,12 +19,13 @@
   background: linear-gradient(180deg, #7a6038, #3d2e18);
   color: #e9d29a;
   box-shadow: inset 0 1px 0 rgba(255,235,180,0.25), 0 2px 0 #140c05;
+  text-shadow: 0 1px 0 rgba(0,0,0,0.3);
 }
-.btn-primary { background: linear-gradient(180deg, #f1d58a, #b08a3e); color: #2a1a08; }
-.ctl-btn { width: 48px; height: 34px; }
+.btn-primary { background: linear-gradient(180deg, #f1d58a, #b08a3e); color: #2a1a08; text-shadow: 0 1px 0 rgba(255,255,255,0.3); }
+.ctl-btn { width: 48px; height: 34px; font-weight: 600; }
 
 /* CHANNEL: 작은 금속 셀렉터 */
-.ch-btn { border-radius: 2px; min-width: 110px; letter-spacing: 3px; font-size: 11px; }
+.ch-btn { border-radius: 2px; min-width: 110px; letter-spacing: 3px; font-size: 11px; font-weight: 500; }
 
 /* 스피커: 촘촘한 미세 패턴 */
 .grille {

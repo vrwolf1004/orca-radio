@@ -7,7 +7,10 @@ import { applyI18n, cycleLang, t, type Key } from './i18n'
 import type { PlayerStatus, PlayRequest, PlayResponse, VolumeRequest, StatusResponse } from './types'
 
 // 패널 프레임의 orca 전역 (sandboxed-ui). 워커의 orca.panels.handle(name) 을 부른다.
-declare const orca: { plugin: { request(name: string, input?: unknown): Promise<unknown> } }
+declare const orca: {
+  plugin: { request(name: string, input?: unknown): Promise<unknown> }
+  storage?: { get(key: string): Promise<unknown>; set(key: string, value: unknown): Promise<void> }
+}
 
 // 개발 모드: 콘솔 로깅 활성화
 const DEBUG = false
@@ -190,6 +193,37 @@ function togglePlay(): void {
 function setVolume(value: number): void {
   volumeInput.value = String(value)
   void call('volume', { value }).catch(() => undefined)
+  // 볼륨 저장
+  void saveState()
+}
+
+// Storage 에 현재 상태 저장 (방송국 인덱스, 볼륨)
+async function saveState(): Promise<void> {
+  if (!orca.storage) return
+  try {
+    await orca.storage.set('radio.state', {
+      stationIndex: playerState.currentIndex,
+      volume: Number(volumeInput.value),
+    })
+  } catch (error) {
+    if (DEBUG) console.log('[Storage] save failed', error)
+  }
+}
+
+// Storage 에서 저장된 상태 복구 (방송국 인덱스, 볼륨)
+async function loadState(): Promise<void> {
+  if (!orca.storage) return
+  try {
+    const state = await orca.storage.get('radio.state') as { stationIndex?: number; volume?: number } | null
+    if (state?.stationIndex !== undefined && state.stationIndex >= 0 && state.stationIndex < STATIONS.length) {
+      playerState.currentIndex = state.stationIndex
+    }
+    if (state?.volume !== undefined && state.volume >= 0 && state.volume <= 1) {
+      volumeInput.value = String(state.volume)
+    }
+  } catch (error) {
+    if (DEBUG) console.log('[Storage] load failed', error)
+  }
 }
 
 async function stop(): Promise<void> {
@@ -203,6 +237,7 @@ async function stop(): Promise<void> {
 function selectStation(next: number): void {
   playerState.currentIndex = next
   renderStation()
+  void saveState()
   if (playerState.wantPlaying) void play()
 }
 
@@ -297,4 +332,8 @@ renderStationList()
 renderStation()
 applyI18n()
 setStatus('status.idle')
+// 저장된 상태 복구
+void loadState().then(() => {
+  renderStation()
+})
 setInterval(() => void refreshStatus(), POLL_MS)

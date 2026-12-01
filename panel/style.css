@@ -17,6 +17,7 @@ html, body {
   background: #1e130b;
   font-family: Georgia, "Malgun Gothic", serif;
   color: var(--cream);
+  overflow-y: auto;
 }
 
 .radio {
@@ -79,7 +80,7 @@ html, body {
   opacity: 0.55;
 }
 
-/* 주파수 숫자: 눈금 위쪽 라벨 */
+/* 주파수 숫자: 눈금 위쪽 라벨 (바늘과 겹치지 않도록 정렬) */
 .fl {
   position: absolute;
   top: 16px;
@@ -88,9 +89,11 @@ html, body {
   font-weight: bold;
   color: var(--ink);
   white-space: nowrap;
+  pointer-events: none;
+  line-height: 1;
 }
 
-.fl:first-of-type { transform: none; }
+.fl:first-of-type { transform: translateX(0); }
 .fl:last-of-type { transform: translateX(-100%); }
 
 .needle {
