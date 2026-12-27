@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { width: 1280px; height: 900px; background: #14100c; font-family: "Segoe UI", "Malgun Gothic", sans-serif; color: #f3e6c4; position: relative; overflow: hidden; }
+  .dial { position: absolute; left: 440px; top: 60px; width: 400px; height: 260px; border: 2px solid #3d2a10; border-radius: 12px; background: #1f170f; }
+  .dial .scale { position: absolute; left: 24px; right: 24px; top: 40px; height: 2px; background: #7a5a2e; }
+  .dial .needle { position: absolute; left: 62%; top: 26px; width: 3px; height: 70px; background: #d9963a; border-radius: 2px; box-shadow: 0 0 10px rgba(217,150,58,0.6); }
+  .dial .label { position: absolute; left: 24px; bottom: 22px; font-family: Georgia, "Times New Roman", serif; font-style: italic; font-size: 15px; color: #b89658; }
+  .dial .lamp { position: absolute; right: 24px; bottom: 22px; font-size: 12px; letter-spacing: 2px; color: #d9963a; }
+  .header { position: absolute; left: 16px; top: 16px; display: flex; gap: 12px; align-items: center; }
+  .logo { width: 32px; height: 32px; border-radius: 8px; background: radial-gradient(circle at 40% 35%, #b89658 0%, #9a7842 60%, #6e5228 100%); color: #2a1a0e; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  .header h1 { font-size: 18px; }
+  .header p { font-size: 13px; color: #a8967a; margin-top: 2px; }
+  .knobs { position: absolute; right: 16px; top: 100px; display: flex; flex-direction: column; gap: 10px; }
+  .knob { width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #b89658 0%, #9a7842 60%, #6e5228 100%); border: 1px solid #3d2a10; box-shadow: 0 2px 0 #3d2a10; color: #2a1a0e; font-family: Georgia, serif; font-style: italic; font-size: 13px; display: flex; align-items: center; justify-content: center; }
+  .knob.active { box-shadow: 0 0 0 2px #d9963a, 0 2px 0 #3d2a10; }
+  .body { position: absolute; left: 16px; top: 360px; width: 820px; height: 220px; border: 2px solid #3d2a10; border-radius: 8px; background: #1a140e; padding: 18px 20px; color: #6e5a40; }
+  .body .t { font-size: 14px; font-weight: 600; margin-bottom: 10px; color: #8a7050; }
+  .body .l { height: 9px; background: #2a2016; border-radius: 4px; margin: 10px 0; }
+  .card { position: absolute; right: 60px; top: 360px; width: 1080px; }
+  .panel { width: 1080px; background: rgba(243, 230, 196, 0.97); border: 2px solid #9a7842; border-radius: 10px; padding: 26px 30px; box-shadow: 0 8px 30px rgba(0,0,0,0.5); color: #2a1a0e; }
+  .kicker { font-size: 13px; letter-spacing: 2px; color: #7a3d12; text-transform: uppercase; }
+  .title { font-size: 30px; font-weight: 700; margin: 6px 0 18px; }
+  .ver { display: flex; gap: 16px; padding: 10px 0; border-top: 1px solid #c9ab6a; }
+  .ver:first-of-type { border-top: 0; }
+  .badge { min-width: 78px; font-size: 14px; font-weight: 700; color: #f3e6c4; background: #7a5a2e; border-radius: 6px; text-align: center; padding: 4px 0; height: fit-content; }
+  .badge.latest { background: #2a1a0e; color: #f3e6c4; box-shadow: 0 0 0 2px #d9963a; }
+  .ver ul { list-style: none; font-size: 15px; line-height: 1.5; color: #3a2614; }
+  .ver li::before { content: "• "; color: #9a5a1e; }
+  .foot { margin-top: 14px; font-size: 12px; color: #6e5a40; }
+</style>
+</head>
+<body>
+  <!-- decorative dial background -->
+  <div class="dial">
+    <div class="scale"></div>
+    <div class="needle"></div>
+    <div class="label">89.1 · 97.0 · 101.0 · 108.0</div>
+    <div class="lamp">ON AIR</div>
+  </div>
+
+  <div class="header">
+    <div class="logo">R</div>
+    <div>
+      <h1>Radio for Orca</h1>
+      <p>Play internet radio from the sidebar</p>
+    </div>
+  </div>
+
+  <div class="knobs">
+    <div class="knob">T</div>
+    <div class="knob">CH</div>
+    <div class="knob active">NEW</div>
+  </div>
+
+  <div class="body">
+    <div class="t">Station list</div>
+    <div class="l" style="width: 60%"></div>
+    <div class="l" style="width: 85%"></div>
+    <div class="l" style="width: 72%"></div>
+    <div class="l" style="width: 40%"></div>
+  </div>
+
+  <div class="card">
+    <div class="panel">
+      <div class="kicker">What's new</div>
+      <div class="title">Radio for Orca</div>
+
+      <div class="ver">
+        <div class="badge latest">v0.7.4</div>
+        <ul>
+          <li>Install guide for mpv when it is missing</li>
+          <li>Fixed worker startup and panel stop errors</li>
+        </ul>
+      </div>
+
+      <div class="ver">
+        <div class="badge">v0.7.3</div>
+        <ul>
+          <li>Last station and volume are saved and restored</li>
+          <li>Dial scale, brass buttons and panel scrolling refined</li>
+        </ul>
+      </div>
+
+      <div class="ver">
+        <div class="badge">v0.7.0</div>
+        <ul>
+          <li>Ctrl+H help popup and ON AIR lamp</li>
+          <li>Seven UI languages (en, ko, ja, de, es, fr, ru)</li>
+        </ul>
+      </div>
+
+      <div class="foot">Full history: docs/release-notes.md</div>
+    </div>
+  </div>
+</body>
+</html>

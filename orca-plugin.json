@@ -40,6 +40,11 @@
       "path": "docs/store/screenshot-3.webp",
       "alt": "디자인 A, B, C 비교",
       "caption": "디자인 A·B·C 비교"
+    },
+    {
+      "path": "docs/store/screenshot-4.png",
+      "alt": "Radio for Orca 의 버전별 변경 내용을 보여 주는 WHAT'S NEW 카드",
+      "caption": "버전별 변경 내용"
     }
   ],
   "repository": "https://github.com/vrwolf1004/orca-radio",
