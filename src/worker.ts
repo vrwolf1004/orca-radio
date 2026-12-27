@@ -147,7 +147,7 @@ async function play(url: string, volume: number): Promise<PlayResponse> {
   const exe = mpvPath()
   if (!exe) {
     setError('mpv 를 찾지 못했습니다. ' + MPV_CANDIDATES[0] + ' 에 설치하세요.')
-    throw Object.assign(new Error(lastError), { code: 'mpv_not_found' })
+    throw Object.assign(new Error('mpv_not_found'), { code: 'mpv_not_found' })
   }
   const child = spawn(
     exe,
@@ -180,6 +180,7 @@ async function killPlayer(): Promise<void> {
 
 // 이 플러그인의 mpv 를 모두 끝낸다 (pid 파일에 의존하지 않는다). 제목 --title=orca-radio 로만 고르므로 herdr-radio 의 mpv 는 건드리지 않는다.
 // 멈출 때는 이 워커가 기억하는 mpv 와, 워커가 바뀌면서 남은 같은 제목의 mpv 를 모두 끝낸다.
+async function killAllOrcaMpv(): Promise<void> {
   if (process.platform === 'win32') {
     const script = `Get-CimInstance Win32_Process -Filter "Name='mpv.exe'" | Where-Object { $_.CommandLine -like '*${TITLE_ARG}*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }`
     return new Promise((resolve) => {

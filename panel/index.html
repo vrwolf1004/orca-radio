@@ -43,7 +43,23 @@
       <input id="volume" class="knob" type="range" min="0" max="1" step="0.01" value="0.8">
     </div>
 
+    <div id="error-msg" class="error-msg" role="alert"></div>
     <div id="status" class="sr-only" aria-live="polite" aria-atomic="true" data-i18n="status.idle">Ready</div>
+
+    <div id="mpv-modal" class="mpv-modal" hidden>
+      <div class="mpv-box" role="alertdialog" aria-modal="true" aria-labelledby="mpv-modal-title" aria-describedby="mpv-modal-about">
+        <div id="mpv-modal-title" class="help-title" data-i18n="modal.mpvTitle">mpv is not installed</div>
+        <p id="mpv-modal-about" class="modal-body" data-i18n="modal.mpvAbout">mpv is a free, open-source media player. This plugin uses it to play internet radio streams.</p>
+        <p class="modal-link"><a id="mpv-link" href="https://mpv.io/installation/" target="_blank" rel="noopener">https://mpv.io/installation/</a></p>
+        <div class="modal-cmd">
+          <span class="modal-cmd-label">powershell</span>
+          <code>winget install -e --id shinchiro.mpv</code>
+        </div>
+        <div class="modal-actions">
+          <button id="mpv-modal-close" class="modal-close" type="button" data-i18n="modal.close">Close</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <div id="channel-drawer" class="channel-drawer">
@@ -68,6 +84,7 @@
       </ul>
     </div>
   </div>
+
 
   <script src="theme.js"></script>
   <script type="module" src="../src/panel.ts"></script>

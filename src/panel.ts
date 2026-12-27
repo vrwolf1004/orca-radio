@@ -174,12 +174,42 @@ async function call<T = unknown>(name: string, input?: unknown): Promise<T> {
   }
 }
 
+// mpv 설치 안내 모달. 닫기: 오른쪽 아래 닫기 버튼 또는 Esc.
+const MPV_INSTALL_URL = 'https://mpv.io/installation/'
+const mpvModal = byId<HTMLElement>('mpv-modal')
+byId<HTMLButtonElement>('mpv-modal-close').addEventListener('click', () => { mpvModal.hidden = true })
+// 설치 페이지 링크는 Orca 가 기본 브라우저로 연다 (사용자 클릭이 있어야 동작). 호스트가 없으면 링크 주소가 그대로 보인다.
+byId<HTMLAnchorElement>('mpv-link').addEventListener('click', (event) => {
+  event.preventDefault()
+  if (!orca.shell) return
+  orca.shell.openExternal(MPV_INSTALL_URL).catch((error) => console.error('radio: 브라우저 열기 실패', error))
+})
+function showMpvModal(): void {
+  mpvModal.hidden = false
+}
+
 // 재생을 시작할 때 슬라이더 값을 함께 보낸다. 워커가 mpv 에 적용한 실제 값을 돌려주면 슬라이더를 거기에 맞춘다.
 async function play(): Promise<void> {
   playerState.wantPlaying = true
   playerState.playStartedAt = Date.now()
   setStatus('status.connecting')
-  const reply = await call<PlayResponse>('play', { url: currentStation().url, volume: Number(volumeInput.value) }).catch(() => undefined)
+  let reply: PlayResponse | undefined
+  try {
+    reply = await orca.plugin.request('play', { url: currentStation().url, volume: Number(volumeInput.value) }) as PlayResponse
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    if (message.includes('mpv_not_found')) {
+      // mpv 가 없으면 설치 방법을 모달로 알리고 멈춘다. 다음 방송으로 넘기지 않는다.
+      playerState.wantPlaying = false
+      setStatus('status.error')
+      showMpvModal()
+      console.error('radio: mpv 가 설치되어 있지 않음', error)
+      return
+    }
+    console.error('radio: play 실패', error)
+    setStatus('status.error')
+    setErrorMessage(message)
+  }
   if (reply?.volume !== null && typeof reply?.volume === 'number') {
     volumeInput.value = String(reply.volume)
   }
@@ -267,7 +297,7 @@ async function refreshStatus(): Promise<void> {
     return
   }
   setPlayingUi(false)
-  if (!wantPlaying) {
+  if (!playerState.wantPlaying) {
     setStatus('status.stopped')
     return
   }
@@ -307,6 +337,7 @@ document.addEventListener('keydown', (event) => {
     return
   }
   if (event.key === 'Escape' && !helpEl.hidden) helpEl.hidden = true
+  if (event.key === 'Escape' && !mpvModal.hidden) mpvModal.hidden = true
   if (event.key === 'Escape' && isWindowOpen()) setWindowOpen(false)
   if (target.closest('input, textarea, select, [contenteditable]')) return
   switch (event.key) {
