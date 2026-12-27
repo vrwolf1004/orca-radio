@@ -21,6 +21,7 @@ html, body {
 }
 
 .radio {
+  position: relative;
   margin: 12px 24px;
   padding: 14px;
   border-radius: 14px;
@@ -514,6 +515,85 @@ html, body {
   margin: 4px 0;
 }
 
+/* mpv 설치 모달: 라디오 본체(.radio)를 덮고 가운데에 놓는다. 닫기 버튼은 오른쪽 아래 */
+.mpv-modal {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  background: rgba(0,0,0,0.6);
+}
+
+.mpv-modal[hidden] {
+  display: none;
+}
+
+.mpv-box {
+  width: 200px;
+  max-width: 92%;
+  padding: 14px 16px;
+  border-radius: 8px;
+  background: #f3e6c4;
+  color: #2a1a0e;
+  font-size: 12px;
+}
+
+.mpv-box .modal-body,
+.mpv-box .modal-link {
+  margin: 6px 0;
+}
+
+/* 번역 문자열의 \n 을 줄바꿈으로 보여 준다 */
+.mpv-box .modal-body {
+  white-space: pre-line;
+}
+
+.modal-link a {
+  color: #7a3d12;
+  word-break: break-all;
+}
+
+.modal-cmd {
+  margin: 6px 0;
+}
+
+.modal-cmd-label {
+  display: block;
+  font-size: 10px;
+  color: #7a5a2e;
+}
+
+.modal-cmd code {
+  display: block;
+  padding: 5px 6px;
+  border-radius: 4px;
+  background: #2a1a0e;
+  color: #f3e6c4;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 11px;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+
+.modal-close {
+  padding: 4px 12px;
+  font-size: 12px;
+  color: #2a1a0e;
+  background: #e0c88f;
+  border: 1px solid #8a6a2e;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
 /* ON AIR 램프: 다이얼 창 오른쪽 아래(눈금과 겹치지 않게). 재생 중(.is-playing)에만 켜진다 */
 .onair {
   position: absolute;
@@ -622,6 +702,10 @@ html, body {
 }
 
 /* 에러 메시지: 패널 하단에 작은 텍스트로 표시 */
+.error-msg:empty {
+  display: none;
+}
+
 .error-msg {
   margin-top: 8px;
   padding: 6px 8px;
