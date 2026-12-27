@@ -1,70 +1,68 @@
-# 릴리스 노트
+# Release notes
 
-최신 버전이 위에 옵니다. 상세 변경 내역은 git 태그(`v0.x.y`)를 참고하세요.
+## 0.7.4
 
-## v0.7.4
+- Install guide for mpv when it is missing: a modal with the official link and the install command.
+- Fix: the worker failed to start (missing declaration); the panel stopped when an error element was missing.
+- Panel capture added; blank area below the capture removed.
 
-- mpv 가 없으면 재생 시 설치 안내 모달 표시 (설치 페이지 링크, PowerShell 설치 명령)
-- 워커 시작 실패(선언 누락)와 패널 스크립트 멈춤(#error-msg 누락) 수정
-- 캡처 이미지 추가, 캡처 하단 빈 영역 제거
+## 0.7.3
 
-## v0.7.3
+- Last station and volume are saved and restored on the next start.
+- Dial scale aligned, brass buttons refined in designs B and C, panel scrolls when needed.
+- Stronger station URL checks (local addresses blocked, length limit); status types tidied up.
 
-- 마지막 방송국과 볼륨 저장, 다음 실행 때 복구
-- 주파수 눈금 정렬, 테마 B·C 버튼 질감 개선, 패널 스크롤 지원
-- 방송국 URL 검증 강화 (로컬 주소 차단, 길이 제한), 상태 타입 정리
+## 0.7.2
 
-## v0.7.2
+- Version update.
 
-- 버전 업데이트
+## 0.7.1
 
-## v0.7.1
+- README and docs updated.
 
-- README 와 docs 갱신
+## 0.7.0
 
-## v0.7.0
+- Ctrl+H help popup; ON AIR lamp on the dial.
+- Seven UI languages (en, ko, ja, de, es, fr, ru).
+- Previous mpv is stopped when stopping or starting playback.
 
-- Ctrl+H 도움말, 다이얼 ON AIR 램프
-- 다국어 지원 (en, ko, ja, de, es, fr, ru)
-- 정지와 재생 시작 때 이전 mpv 정리
+## 0.6.9
 
-## v0.6.9
+- Version update.
 
-- 하단 미디어 버튼을 원형 베이클라이트와 이중 황동 링 디자인으로 변경
+## 0.6.8
 
-## v0.6.8
+- F2 changes the language, and the choice is remembered.
 
-- F2 로 언어 변경 (선택 저장)
+## 0.6.7
 
-## v0.6.7
+- Seven UI languages applied.
 
-- 다국어 7개 언어 적용
+## 0.6.6
 
-## v0.6.6
+- Channel list images converted to WebP; package size reduced.
 
-- 목록 이미지 WebP 전환, 패키지 용량 축소
+## 0.6.5
 
-## v0.6.5
+- English description, channel drawer, volume sync, keyboard controls.
+- Leftover mpv processes are cleaned up at startup; tests added.
 
-- 영문 설명, 채널 서랍, 볼륨 동기화, 키보드 조작
-- 시작 시 남은 mpv 정리, 테스트 추가
+## 0.6.4
 
-## v0.6.4
+- Manifest details added (repository, author, screenshot captions).
 
-- 매니페스트 정보 보강 (repository, author, 스크린샷 caption)
+## 0.6.3
 
-## v0.6.3
+- Cover and screenshots added for the store listing.
 
-- 목록용 cover 와 screenshots 추가
+## 0.6.2
 
-## v0.6.2
+- Version update.
 
-- 버전 업데이트
+## 0.6.1
 
-## v0.6.1
+- Plugin id changed to `radio-for-orca` (the `orca-` prefix is reserved).
 
-- 플러그인 id 를 `radio-for-orca` 로 변경 (`orca-` 접두사는 예약됨)
+## 0.6.0
 
-## v0.6.0
-
-- 첫 배포 준비: 라이선스, 영문·한글 소개
+- First release preparation: license, English and Korean introduction.
