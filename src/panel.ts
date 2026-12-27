@@ -2,7 +2,7 @@
 // 요소 id 는 panel/index.html 과의 계약이다. 바꾸면 panel/index.html 도 같이 바꾼다.
 
 import { STATIONS, type Station } from './stations'
-import { needleLeftPercent, stepVolume } from './logic'
+import { isBlockedByOverlay, needleLeftPercent, stepVolume } from './logic'
 import { applyI18n, cycleLang, t, type Key } from './i18n'
 import type { PlayerStatus, PlayRequest, PlayResponse, VolumeRequest, StatusResponse } from './types'
 
@@ -340,6 +340,12 @@ document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && !mpvModal.hidden) mpvModal.hidden = true
   if (event.key === 'Escape' && isWindowOpen()) setWindowOpen(false)
   if (target.closest('input, textarea, select, [contenteditable]')) return
+  // 도움말이나 mpv 모달이 떠 있으면 재생, 볼륨, 방송 이동 키를 무시한다.
+  // 포커스가 재생 버튼에 있어도 Space 가 버튼 클릭으로 재생을 다시 시키지 않도록 기본 동작을 항상 막는다.
+  if (isBlockedByOverlay(event.key, !helpEl.hidden || !mpvModal.hidden)) {
+    event.preventDefault()
+    return
+  }
   switch (event.key) {
     case 'ArrowLeft': move(-1); break
     case 'ArrowRight': move(1); break

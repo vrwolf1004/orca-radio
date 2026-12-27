@@ -3,7 +3,7 @@
 import { execFile, spawn, type ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { createConnection } from 'node:net'
-import { validUrl, validVolume } from './logic'
+import { settleWithin, validUrl, validVolume } from './logic'
 import type { RequestHandler, PlayRequest, PlayResponse, VolumeRequest, StatusResponse } from './types'
 
 // 패널이 보내는 요청 이름 (src/panel.ts 의 orca.plugin.request 와 맞춘다).
@@ -51,19 +51,30 @@ function running(): boolean {
 }
 
 // 이 워커가 띄운 mpv 만 끝낸다. 끝난 뒤에 resolve 한다 (같은 IPC 파이프 이름을 다시 쓰려면 먼저 끝나야 한다).
+// mpv 가 이 시간 안에 끝나지 않으면 기다리지 않고 넘어간다. 그래야 serial 큐가 멈추지 않는다.
+const KILL_TIMEOUT_MS = 3000
+
 function killTracked(): Promise<void> {
   const child = player
   player = null
   mpvVolume = null
-    if (!child || !running()) return Promise.resolve()
-  return new Promise((resolve) => {
+  if (!child || !running()) return Promise.resolve()
+  const exited = new Promise<void>((resolve) => {
     child.once('exit', () => resolve())
     if (process.platform === 'win32') {
       // /T 로 mpv 의 자식 프로세스까지 함께 끝낸다.
-      spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }).unref()
+      const killer = spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' })
+      killer.on('error', (error) => log(`[kill] taskkill 실행 실패 (pid ${child.pid}): ${error}`))
+      killer.on('exit', (code) => {
+        if (code !== 0) log(`[kill] taskkill 종료 코드 ${code} (pid ${child.pid})`)
+      })
+      killer.unref()
     } else {
       child.kill()
     }
+  })
+  return settleWithin(exited, KILL_TIMEOUT_MS, () => {
+    log(`[kill] mpv pid ${child.pid} 가 ${KILL_TIMEOUT_MS}ms 안에 끝나지 않아 넘어갑니다`)
   })
 }
 
